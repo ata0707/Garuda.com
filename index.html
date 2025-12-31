@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azhuport</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Libre+Barcode+128&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    
+    <style>
+        :root { --brand: #00a8ff; --dark: #1e272e; --grey: #f1f2f6; --white: #ffffff; --success: #2ecc71; }
+        * { box-sizing: border-box; outline: none; }
+        body {
+            margin: 0; font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; padding: 20px;
+        }
+
+        .container { width: 100%; max-width: 900px; }
+        .card { background: var(--white); border-radius: 25px; padding: 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .trip-tabs { background: var(--grey); padding: 5px; border-radius: 15px; display: flex; }
+        .trip-tabs button { border: none; padding: 10px 20px; border-radius: 12px; cursor: pointer; font-weight: 700; transition: 0.3s; background: transparent; color: #777; }
+        .trip-tabs button.active { background: var(--brand); color: white; }
+
+        .grid-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .full-width { grid-column: span 2; }
+
+        .group label { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 8px; color: #888; }
+        .group input, .group select { width: 100%; padding: 14px; border: 2px solid var(--grey); border-radius: 12px; font-family: inherit; font-size: 14px; }
+
+        .price-tag {
+            background: #fff9f0; border: 1px dashed #e67e22; padding: 15px;
+            border-radius: 12px; margin-top: 20px; text-align: right;
+            opacity: 0; transform: translateY(10px); transition: 0.5s;
+        }
+        .price-tag.show { opacity: 1; transform: translateY(0); }
+        .price-tag span { color: #e67e22; font-size: 20px; font-weight: 800; }
+
+        .btn-book { width: 100%; background: var(--dark); color: white; border: none; padding: 20px; border-radius: 15px; font-size: 16px; font-weight: 700; margin-top: 20px; cursor: pointer; transition: 0.3s; }
+        .btn-book:hover { background: var(--brand); transform: translateY(-3px); }
+
+        /* --- TIKET --- */
+        #ticket-view { display: none; }
+        .ticket { display: flex; filter: drop-shadow(0 15px 40px rgba(0,0,0,0.5)); position: relative; }
+        .ticket-main { background: white; flex: 2; border-radius: 20px 0 0 20px; border-right: 2px dashed #ddd; height: 320px; overflow: hidden; }
+        .ticket-head { background: var(--brand); color: white; padding: 15px 25px; display: flex; justify-content: space-between; }
+        .ticket-body { padding: 30px; display: flex; height: calc(100% - 60px); }
+        .route-display { display: flex; justify-content: space-between; align-items: center; margin: 20px 0; }
+        .route-display h2 { margin: 0; font-size: 35px; }
+
+        .ticket-stub { background: #fafafa; flex: 0.8; border-radius: 0 20px 20px 0; padding: 20px; position: relative; transition: 0.8s; transform-origin: top left; }
+        .tear-sensor { position: absolute; left: -20px; top: 0; width: 40px; height: 100%; cursor: ns-resize; z-index: 10; display: flex; align-items: center; justify-content: center; }
+        .ticket-stub.torn { transform: rotateX(-30deg) translateY(1000px); opacity: 0; }
+        .barcode { writing-mode: vertical-rl; font-family: 'Libre Barcode 128'; font-size: 50px; border-left: 1px solid #eee; padding-left: 15px; }
+
+        #success-view { display: none; text-align: center; background: white; padding: 50px; border-radius: 30px; }
+        .check-icon { width: 80px; height: 80px; background: var(--success); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; margin: 0 auto 20px; }
+
+        @media (max-width: 768px) { .ticket { flex-direction: column; } .ticket-main { border-radius: 20px 20px 0 0; height: auto; } .ticket-stub { border-radius: 0 0 20px 20px; height: 220px; } .grid-inputs { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <section id="form-view" class="card" data-aos="fade-up">
+            <div class="header-flex">
+                <h2 style="margin:0"><i class="fas fa-plane" style="color:var(--brand)"></i> Garuda Indonesia</h2>
+                <div class="trip-tabs">
+                    <button id="btn-one" class="active" onclick="setTrip('one-way')">Sekali Jalan</button>
+                    <button id="btn-round" onclick="setTrip('round-trip')">Pulang Pergi</button>
+                </div>
+            </div>
+
+            <div class="grid-inputs">
+                <div class="group full-width">
+                    <label>Nama Penumpang</label>
+                    <input type="text" id="inp-name" placeholder="Halim Yusdoro">
+                </div>
+                <div class="group">
+                    <label>Dari (Asal)</label>
+                    <input type="text" id="inp-from" placeholder="Jakarta..." oninput="updatePrice()">
+                </div>
+                <div class="group">
+                    <label>Ke (Tujuan)</label>
+                    <input type="text" id="inp-to" placeholder="Bali..." oninput="updatePrice()">
+                </div>
+                <div class="group">
+                    <label>Tanggal</label>
+                    <input type="date" id="inp-date">
+                </div>
+                <div class="group">
+                    <label>Jumlah Penumpang</label>
+                    <input type="number" id="inp-count" value="1" min="1" oninput="updatePrice()">
+                </div>
+                <div class="group full-width">
+                    <label>Kelas</label>
+                    <select id="inp-class" onchange="updatePrice()">
+                        <option value="VIP">Khusus (VIP)</option>
+                        <option value="A">Bisnis (A)</option>
+                        <option value="B" selected>Ekonomi (B)</option>
+                    </select>
+                </div>
+              
+                <div class="group full-width">
+                    <label>Jenis Penerbangan</label>
+                    <select id="inp-class" onchange="updatePrice()">
+                        <option value="VIP">Domestik</option>
+                        <option value="A">Internasional</option>
+                        <option value="B" selected>Custom</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="price-container" class="price-tag">
+                Total Pembayaran: <span id="display-price">Rp 0</span>
+            </div>
+
+            <button class="btn-book" onclick="generateTicket()">Terbitkan Tiket</button>
+        </section>
+
+        <section id="ticket-view">
+            <div class="ticket">
+                <div class="ticket-main">
+                    <div class="ticket-head"><strong>Garuda Indonesia</strong><span>BOARDING PASS</span></div>
+                    <div class="ticket-body">
+                        <div class="ticket-info">
+                            <div><small style="color:#aaa">PASSENGER</small><div id="t-name" style="font-weight:700">-</div></div>
+                            <div class="route-display">
+                                <h2 id="t-from">CGK</h2><i class="fas fa-plane"></i><h2 id="t-to">DPS</h2>
+                            </div>
+                            <div style="display:flex; justify-content:space-between">
+                                <div><small style="display:block">DATE</small><strong id="t-date">-</strong></div>
+                                <div><small style="display:block">CLASS</small><strong id="t-class">-</strong></div>
+                                <div><small style="display:block">GATE</small><strong>G1</strong></div>
+                            </div>
+                        </div>
+                        <div class="barcode">8545-8684-9005</div>
+                    </div>
+                </div>
+                <div class="ticket-stub" id="ticket-stub">
+                    <div class="tear-sensor" id="sensor"><i class="fas fa-chevron-down"></i></div>
+                    <div style="text-align:center; border-bottom:1px solid #ddd"><small style="color:var(--brand)">COUPON</small></div>
+                    <div style="margin-top:10px"><small>PASSENGER</small><p id="s-name" style="margin:0; font-size:11px; font-weight:700">-</p></div>
+                    <div style="margin-top:10px"><small>FLIGHT</small><p id="s-flight" style="margin:0; font-weight:700">-</p></div>
+                    <div style="text-align:center; margin-top:20px"><i class="fas fa-barcode" style="font-size:30px"></i></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="success-view">
+            <div class="check-icon"><i class="fas fa-check"></i></div>
+            <h2>Pembayaran Berhasil!</h2>
+            <p id="success-desc"></p>
+            <div style="background:var(--grey); padding:20px; border-radius:15px">
+                <small>TOTAL TAGIHAN</small>
+                <h2 id="final-price" style="color:var(--success)">-</h2>
+            </div>
+            <button class="btn-book" onclick="location.reload()" style="background:var(--success)">Selesai</button>
+        </section>
+    </div>
+
+    <audio id="sfx-takeoff" src="https://assets.mixkit.co/active_storage/sfx/2012/2012-preview.mp3"></audio>
+    <audio id="sfx-tear" src="https://assets.mixkit.co/active_storage/sfx/256/256-preview.mp3"></audio>
+
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script>
+        AOS.init();
+        
+        const airports = {
+            "jakarta": "CGK", "denpasar": "DPS", "bali": "DPS", "surabaya": "SUB", "medan": "KNO", "kualanamu": "KNO",
+            "makassar": "UPG", "pekanbaru": "PKU", "semarang": "SRG", "solo": "SOC", "batam": "BTH", "yogyakarta": "YIA",
+            "balikpapan": "BPN", "banjarmasin": "BDJ", "bandung": "BDO", "lampung": "TKG", "manado": "MDC", "palembang": "PLM",
+            "kupang": "KOE", "lombok": "LOP", "jayapura": "DJJ", "palu": "PLW", "jambi": "DJB", "ambon": "AMQ", "padang": "PDG",
+            "pontianak": "PNK", "pangkalpinang": "PGK", "aceh": "BTJ", "kendari": "KDI", "halim": "HLP", "belitung": "TJQ",
+            "tarakan": "TRK", "bengkulu": "BKS", "palangkaraya": "PKY", "gorontalo": "GTO", "sorong": "SOQ", "ternate": "TTE",
+            "timika": "TIM", "samarinda": "AAP", "merauke": "MKQ", "labuan bajo": "LBJ", "manokwari": "MKW", "silangit": "DTB",
+            "malang": "MLG", "biak": "BIK",            "tanjung pinang": "TNJ", "tanjungpinang": "TNJ",
+            "tanjung pandan": "TJQ", "tanjungpandan": "TJQ",
+            "tanjung selor": "TJS", "tanjungselor": "TJS",
+            "tanjung redab": "BEJ", "tanjungredab": "BEJ",
+            "ketapang": "KTG", "sintang": "SQG",
+            "putussibau": "PSU",
+            "sampit": "SMQ",
+            "pangkalan bun": "PKN", "pangkalanbun": "PKN",
+            "muara teweh": "MTW", "muarateweh": "MTW",
+            "banjarmasin": "BDJ",
+            "banjarbaru": "BDJ",
+            "tanah grogot": "TNB", "tanahgrogot": "TNB",
+            "bontang": "BXT",
+            "berau": "BEJ",
+            "nunukan": "NNX",
+            "malinau": "LNU",
+            "maumere": "MOF",
+            "ende": "ENE",
+            "waingapu": "WGP",
+            "rote": "RTI",
+            "alor": "ARD",
+            "labuha": "LAH",
+            "morotai": "OTI",
+            "saumlaki": "SXK",
+            "fakfak": "FKQ",
+            "kaimana": "KNG",
+            "nabire": "NBX",
+            "wamena": "WMX",
+            "tanah merah": "TMH", "tanahmerah": "TMH",
+            "dekai": "DEX",
+            "ilaga": "ILA",
+            "kepahiang": "KPH",
+            "muko muko": "MPC", "mukomuko": "MPC",
+            "lubuk linggau": "LLG", "lubuklinggau": "LLG",
+            "pagar alam": "PGA", "pagaralam": "PGA",
+            "tanjung karang": "TKG", "tanjungkarang": "TKG",
+            "ranai": "NTX",
+            "natuna": "NTX",
+            "dabo singkep": "SIQ", "dabosingkep": "SIQ",
+            "sabang": "SBG",
+            "lhokseumawe": "LSW",
+            "meulaboh": "MEQ",
+            "sinabang": "SXT",
+            "gunungsitoli": "GNS",
+            "sibolga": "FLZ",
+            "tebing tinggi": "TTI", "tebingtinggi": "TTI",
+            "tanjung balai": "TJB", "tanjungbalai": "TJB",
+            "ketapang": "KTG",
+            "selayar": "YKR",
+            "bau bau": "BUW", "baubau": "BUW",
+            "kolaka": "KDI",
+            "sumbawa": "SWQ",
+            "bima": "BMU",
+            "sumenep": "SUP",
+            "pamekasan": "PMK",
+            "cilacap": "CXP",
+            "purwokerto": "PWL",
+            "tegal": "TGK",
+                        /* === ASIA === */
+            "singapore": "SIN",
+            "kuala lumpur": "KUL", "kualalumpur": "KUL",
+            "bangkok": "BKK",
+            "phuket": "HKT",
+            "chiang mai": "CNX", "chiangmai": "CNX",
+            "hong kong": "HKG", "hongkong": "HKG",
+            "macau": "MFM",
+            "taipei": "TPE",
+            "kaohsiung": "KHH",
+            "seoul": "ICN",
+            "busan": "PUS",
+            "tokyo": "HND", "tokyo haneda": "HND",
+            "narita": "NRT",
+            "osaka": "KIX",
+            "kyoto": "UKY",
+            "nagoya": "NGO",
+            "fukuoka": "FUK",
+            "beijing": "PEK",
+            "shanghai": "PVG",
+            "guangzhou": "CAN",
+            "shenzhen": "SZX",
+            "chengdu": "CTU",
+            "wuhan": "WUH",
+            "xiamen": "XMN",
+            "manila": "MNL",
+            "cebu": "CEB",
+            "ho chi minh": "SGN", "hochiminh": "SGN",
+            "hanoi": "HAN",
+            "danang": "DAD",
+            "phnom penh": "PNH",
+            "siem reap": "REP",
+            "yangon": "RGN",
+            "colombo": "CMB",
+            "male": "MLE",
+            "kathmandu": "KTM",
+            "delhi": "DEL",
+            "mumbai": "BOM",
+            "chennai": "MAA",
+            "bangalore": "BLR",
+            "hyderabad": "HYD",
+            "karachi": "KHI",
+            "lahore": "LHE",
+            "islamabad": "ISB",
+            "riyadh": "RUH",
+            "jeddah": "JED",
+            "dubai": "DXB",
+            "abu dhabi": "AUH", "abudhabi": "AUH",
+            "doha": "DOH",
+            "muscat": "MCT",
+            "tehran": "IKA",
+            "jerusalem": "TLV",
+            "tel aviv": "TLV",
+
+            /* === AUSTRALIA & OCEANIA === */
+            "sydney": "SYD",
+            "melbourne": "MEL",
+            "brisbane": "BNE",
+            "perth": "PER",
+            "adelaide": "ADL",
+            "canberra": "CBR",
+            "darwin": "DRW",
+            "auckland": "AKL",
+            "wellington": "WLG",
+            "christchurch": "CHC",
+            "fiji": "NAN",
+            "nadi": "NAN",
+            "port moresby": "POM", "portmoresby": "POM",
+
+            /* === EROPA === */
+            "london": "LHR",
+            "london heathrow": "LHR",
+            "london gatwick": "LGW",
+            "manchester": "MAN",
+            "paris": "CDG",
+            "amsterdam": "AMS",
+            "frankfurt": "FRA",
+            "munich": "MUC",
+            "berlin": "BER",
+            "rome": "FCO",
+            "milan": "MXP",
+            "madrid": "MAD",
+            "barcelona": "BCN",
+            "lisbon": "LIS",
+            "vienna": "VIE",
+            "zurich": "ZRH",
+            "geneva": "GVA",
+            "brussels": "BRU",
+            "copenhagen": "CPH",
+            "stockholm": "ARN",
+            "oslo": "OSL",
+            "helsinki": "HEL",
+            "istanbul": "IST",
+            "athens": "ATH",
+            "prague": "PRG",
+            "budapest": "BUD",
+            "warsaw": "WAW",
+            "moscow": "SVO",
+
+            /* === AMERIKA === */
+            "new york": "JFK", "newyork": "JFK",
+            "los angeles": "LAX", "losangeles": "LAX",
+            "san francisco": "SFO", "sanfrancisco": "SFO",
+            "chicago": "ORD",
+            "atlanta": "ATL",
+            "miami": "MIA",
+            "dallas": "DFW",
+            "houston": "IAH",
+            "seattle": "SEA",
+            "las vegas": "LAS", "lasvegas": "LAS",
+            "boston": "BOS",
+            "washington dc": "IAD", "washingtondc": "IAD",
+            "toronto": "YYZ",
+            "vancouver": "YVR",
+            "montreal": "YUL",
+            "mexico city": "MEX", "mexicocity": "MEX",
+            "panama city": "PTY", "panamacity": "PTY",
+            "bogota": "BOG",
+            "lima": "LIM",
+            "santiago": "SCL",
+            "sao paulo": "GRU", "saopaulo": "GRU",
+            "rio de janeiro": "GIG", "riodejaneiro": "GIG",
+            "buenos aires": "EZE", "buenosaires": "EZE",
+
+            /* === AFRIKA === */
+            "cairo": "CAI",
+            "addis ababa": "ADD", "addisababa": "ADD",
+            "nairobi": "NBO",
+            "johannesburg": "JNB",
+            "cape town": "CPT", "capetown": "CPT",
+            "lagos": "LOS",
+            "accra": "ACC",
+            "casablanca": "CMN",
+            "tunis": "TUN",
+            "algiers": "ALG"
+
+        };
+
+        let tripType = 'one-way';
+        let currentTotal = 0;
+
+        function setTrip(type) {
+            tripType = type;
+            document.getElementById('btn-one').className = type === 'one-way' ? 'active' : '';
+            document.getElementById('btn-round').className = type === 'round-trip' ? 'active' : '';
+            updatePrice();
+        }
+
+        function getCode(city) {
+            const search = city.toLowerCase();
+            for (let key in airports) {
+                if (search.includes(key)) return airports[key];
+            }
+            return city.substring(0, 3).toUpperCase();
+        }
+
+        function updatePrice() {
+            const from = document.getElementById('inp-from').value;
+            const to = document.getElementById('inp-to').value;
+            const priceTag = document.getElementById('price-container');
+
+            if (from && to) {
+                const qty = document.getElementById('inp-count').value || 1;
+                const cls = document.getElementById('inp-class').value;
+                let base = 1500000;
+                if (cls === 'A') base *= 2;
+                if (cls === 'VIP') base *= 4;
+                if (tripType === 'round-trip') base *= 1.8;
+
+                currentTotal = base * qty;
+                document.getElementById('display-price').innerText = "Rp " + currentTotal.toLocaleString('id-ID');
+                priceTag.classList.add('show');
+            } else {
+                priceTag.classList.remove('show');
+            }
+        }
+
+        function generateTicket() {
+            const name = document.getElementById('inp-name').value;
+            const from = document.getElementById('inp-from').value;
+            const to = document.getElementById('inp-to').value;
+            if (!name || !from || !to) return alert("Isi data dulu!");
+
+            document.getElementById('sfx-takeoff').play();
+            const fNo = "SF-" + Math.floor(100 + Math.random() * 800);
+
+            document.getElementById('t-name').innerText = name.toUpperCase();
+            document.getElementById('s-name').innerText = name.toUpperCase();
+            document.getElementById('t-from').innerText = getCode(from);
+            document.getElementById('t-to').innerText = getCode(to);
+            document.getElementById('t-date').innerText = document.getElementById('inp-date').value || "2025-12-31";
+            document.getElementById('t-class').innerText = document.getElementById('inp-class').value;
+            document.getElementById('s-flight').innerText = fNo;
+
+            document.getElementById('form-view').style.display = 'none';
+            document.getElementById('ticket-view').style.display = 'block';
+
+            // Logic Sobek
+            setupTear(fNo);
+        }
+
+        function setupTear(fNo) {
+            const stub = document.getElementById('ticket-stub');
+            const sensor = document.getElementById('sensor');
+            let isDragging = false;
+            let startY = 0;
+
+            const start = (e) => { isDragging = true; startY = e.pageY || e.touches[0].pageY; };
+            const move = (e) => {
+                if (!isDragging) return;
+                let y = e.pageY || e.touches[0].pageY;
+                if (y - startY > 100) {
+                    isDragging = false;
+                    document.getElementById('sfx-tear').play();
+                    stub.classList.add('torn');
+                    setTimeout(() => {
+                        document.getElementById('ticket-view').style.display = 'none';
+                        document.getElementById('success-view').style.display = 'block';
+                        document.getElementById('final-price').innerText = "Rp " + currentTotal.toLocaleString('id-ID');
+                        document.getElementById('success-desc').innerText = `Nomor Penerbangan: ${fNo}`;
+                    }, 1000);
+                }
+            };
+
+            sensor.addEventListener('mousedown', start);
+            sensor.addEventListener('touchstart', start);
+            window.addEventListener('mousemove', move);
+            window.addEventListener('touchmove', move);
+        }
+    </script>
+</body>
+</html>
